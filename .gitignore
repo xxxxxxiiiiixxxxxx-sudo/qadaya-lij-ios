@@ -1,0 +1,8 @@
+# ملفات يولّدها Xcode / XcodeGen ولا داعي لحفظها
+QadayaLugawiya.xcodeproj/
+*.xcworkspace/
+Support/Info.plist
+build/
+DerivedData/
+out/
+.DS_Store
