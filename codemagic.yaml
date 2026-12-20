@@ -1,0 +1,49 @@
+# إعداد بناء iOS على Codemagic — خادم macOS سحابي مجّاني (نحو 500 دقيقة/شهر).
+# يُنتج ملف .ipa غير موقّع، تُوقّعه لاحقًا بحساب Apple (Sideloadly / AltStore / حساب مطوّر).
+#
+# كيفية الاستعمال:
+#   1) ادخل https://codemagic.io وسجّل الدخول بحساب GitHub (مجّاني).
+#   2) Add application → اختر مستودع qadaya-lij-ios → سيكتشف Codemagic هذا الملف تلقائيًا.
+#   3) اختر سير العمل "Qadaya Lugawiya - Unsigned IPA" واضغط Start new build.
+#   4) بعد انتهاء البناء، حمّل QadayaLugawiya-unsigned.ipa من قسم Artifacts.
+
+workflows:
+  ios-unsigned:
+    name: Qadaya Lugawiya - Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "QadayaLugawiya.xcodeproj"
+        XCODE_SCHEME: "QadayaLugawiya"
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+      - name: Build archive (no code signing)
+        script: |
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$CM_BUILD_DIR/build/QadayaLugawiya.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package unsigned .ipa
+        script: |
+          APP_DIR="$CM_BUILD_DIR/build/QadayaLugawiya.xcarchive/Products/Applications"
+          cd "$CM_BUILD_DIR"
+          mkdir -p Payload
+          cp -R "$APP_DIR"/*.app Payload/
+          zip -r -y QadayaLugawiya-unsigned.ipa Payload
+          ls -lh QadayaLugawiya-unsigned.ipa
+    artifacts:
+      - QadayaLugawiya-unsigned.ipa
+      - build/**/*.ipa
