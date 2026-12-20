@@ -1,0 +1,57 @@
+name: Build iOS IPA (unsigned)
+
+# بناء التطبيق على خادم ماك سحابي من GitHub وإخراج ملف .ipa غير موقّع.
+# التشغيل: من تبويب Actions في المستودع اختر هذا السير ثم Run workflow،
+# أو ادفع إلى الفرع main. حمّل الناتج من قسم Artifacts باسم:
+#   QadayaLugawiya-unsigned-ipa
+# الملف غير موقّع: وقّعه بحساب Apple الخاص بك (Sideloadly / AltStore / حساب مطوّر) قبل التثبيت.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build archive (no code signing)
+        run: |
+          xcodebuild \
+            -project QadayaLugawiya.xcodeproj \
+            -scheme QadayaLugawiya \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/QadayaLugawiya.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned .ipa
+        run: |
+          APP_DIR="$RUNNER_TEMP/QadayaLugawiya.xcarchive/Products/Applications"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_DIR"/*.app "$RUNNER_TEMP/Payload/"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cd "$RUNNER_TEMP"
+          zip -r -y "$GITHUB_WORKSPACE/out/QadayaLugawiya-unsigned.ipa" Payload
+
+      - name: Upload .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QadayaLugawiya-unsigned-ipa
+          path: out/QadayaLugawiya-unsigned.ipa
+          if-no-files-found: error
